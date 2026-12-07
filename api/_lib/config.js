@@ -5,13 +5,16 @@ module.exports = {
   timezone: "Australia/Brisbane",
   utcOffset: "+10:00", // Gold Coast has no daylight saving, so a fixed offset is safe
   days: [1, 2, 3, 4, 5], // Mon-Fri
-  startHour: 9,
-  endHour: 17,
+  // Call times are only offered inside these windows (Brisbane time). A call must finish by the window's end.
+  windows: [
+    { start: "07:00", end: "08:00" },
+    { start: "16:00", end: "18:00" },
+  ],
   slotMinutes: 20,
   bufferMinutes: 10, // 20-min call + 10-min gap = times on the hour and half-hour
   daysAhead: 3,
   spotsPerDay: { min: 2, max: 4 },
-  extraTimes: ["07:15", "19:30"],
+  extraTimes: [], // optional one-off start times outside the windows, e.g. ["19:30"]
   minNoticeHours: 2,
   // One-off days where every free slot in the window is offered (no 2-4 daily pick, no extra times).
   openDays: [

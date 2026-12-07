@@ -131,9 +131,11 @@ async function openSlots() {
     const pad = (n) => String(n).padStart(2, "0");
     const open = (b.openDays ?? []).find((x) => x.date === `${y}-${pad(m)}-${pad(d)}`);
     const grid = [];
-    const [sh, sm] = hm(open ? open.start : `${b.startHour}:00`);
-    const [eh, em] = hm(open ? open.end : `${b.endHour}:00`);
-    for (let t = atLocal(y, m, d, sh, sm); t + b.slotMinutes * MIN <= atLocal(y, m, d, eh, em); t += (b.slotMinutes + b.bufferMinutes) * MIN) grid.push(t);
+    for (const w of open ? [open] : b.windows) {
+      const [sh, sm] = hm(w.start);
+      const [eh, em] = hm(w.end);
+      for (let t = atLocal(y, m, d, sh, sm); t + b.slotMinutes * MIN <= atLocal(y, m, d, eh, em); t += (b.slotMinutes + b.bufferMinutes) * MIN) grid.push(t);
+    }
     const extras = open ? [] : b.extraTimes.map((x) => atLocal(y, m, d, ...hm(x))).filter(ok);
     // Keep the full grid for ranking, so the daily pick doesn't depend on what's booked.
     if (grid.some(ok) || extras.length) days.push({ key: `${y}-${m}-${d}`, blocks, grid, extras, all: !!open });
