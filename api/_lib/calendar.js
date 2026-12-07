@@ -116,6 +116,19 @@ function pickDay(key, grid, free) {
   return picked;
 }
 
+// Nudges a picked slot by a few minutes (in 5-minute steps) so times read as tailored, not a rigid half-hour grid.
+// Same day + slot always gives the same nudge, so the list is stable and a booked time still validates.
+// The nudged call must still sit fully inside an allowed window and be free.
+function jitter(t, day, free) {
+  const rand = seeded(`${day.key}:${t}`);
+  const offsets = (b.jitterMinutes ?? []).map((v) => [rand(), v]).sort((a, z) => a[0] - z[0]).map((x) => x[1]);
+  for (const mins of offsets) {
+    const t2 = t + mins * MIN;
+    if (day.wins.some((w) => t2 >= w.s && t2 + b.slotMinutes * MIN <= w.e) && free(t2)) return t2;
+  }
+  return t;
+}
+
 /** Open slot start times (ISO strings) for the next `daysAhead` booking days. */
 async function openSlots() {
   const now = Date.now();
@@ -138,7 +151,8 @@ async function openSlots() {
     }
     const extras = open ? [] : b.extraTimes.map((x) => atLocal(y, m, d, ...hm(x))).filter(ok);
     // Keep the full grid for ranking, so the daily pick doesn't depend on what's booked.
-    if (grid.some(ok) || extras.length) days.push({ key: `${y}-${m}-${d}`, blocks, grid, extras, all: !!open });
+    const wins = (open ? [open] : b.windows).map((w) => ({ s: atLocal(y, m, d, ...hm(w.start)), e: atLocal(y, m, d, ...hm(w.end)) }));
+    if (grid.some(ok) || extras.length) days.push({ key: `${y}-${m}-${d}`, blocks, grid, extras, wins, all: !!open });
   }
   const all = days.flatMap((x) => [...x.grid, ...x.extras]).filter((t) => t >= earliest);
   if (!all.length) return [];
@@ -152,7 +166,8 @@ async function openSlots() {
   const out = [];
   for (const day of days) {
     const free = (t) => t >= earliest && !clash(t, busy) && !clash(t, day.blocks);
-    out.push(...(day.all ? day.grid.filter(free) : pickDay(day.key, day.grid, free)), ...day.extras.filter(free));
+    const picks = day.all ? day.grid.filter(free) : pickDay(day.key, day.grid, free).map((t) => jitter(t, day, free));
+    out.push(...picks, ...day.extras.filter(free));
   }
   return out.sort((a, z) => a - z).map((t) => new Date(t).toISOString());
 }
