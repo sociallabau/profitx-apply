@@ -118,13 +118,15 @@ function pickDay(key, grid, free) {
 
 // Nudges a picked slot by a few minutes (in 5-minute steps) so times read as tailored, not a rigid half-hour grid.
 // Same day + slot always gives the same nudge, so the list is stable and a booked time still validates.
-// The nudged call must still sit fully inside an allowed window and be free.
-function jitter(t, day, free) {
+// The nudged START must stay inside an allowed window (the call itself may run a little past its end), be free
+// on the calendar, and leave a full call + buffer gap to the day's other picks.
+function jitter(t, day, free, others) {
   const rand = seeded(`${day.key}:${t}`);
   const offsets = (b.jitterMinutes ?? []).map((v) => [rand(), v]).sort((a, z) => a[0] - z[0]).map((x) => x[1]);
+  const gap = (b.slotMinutes + b.bufferMinutes) * MIN;
   for (const mins of offsets) {
     const t2 = t + mins * MIN;
-    if (day.wins.some((w) => t2 >= w.s && t2 + b.slotMinutes * MIN <= w.e) && free(t2)) return t2;
+    if (day.wins.some((w) => t2 >= w.s && t2 < w.e) && free(t2) && others.every((o) => Math.abs(o - t2) >= gap)) return t2;
   }
   return t;
 }
@@ -162,11 +164,17 @@ async function openSlots() {
     return days.flatMap((day) => [day.grid[3], day.grid[9], day.grid[14]].filter((t) => t && t >= earliest)).map((t) => new Date(t).toISOString());
   }
 
-  const busy = await busyBetween(new Date(Math.min(...all)), new Date(Math.max(...all) + b.slotMinutes * MIN));
+  // An hour either side, so nudged times are checked against events just outside the grid too.
+  const busy = await busyBetween(new Date(Math.min(...all) - 60 * MIN), new Date(Math.max(...all) + b.slotMinutes * MIN + 60 * MIN));
   const out = [];
   for (const day of days) {
     const free = (t) => t >= earliest && !clash(t, busy) && !clash(t, day.blocks);
-    const picks = day.all ? day.grid.filter(free) : pickDay(day.key, day.grid, free).map((t) => jitter(t, day, free));
+    let picks = day.all ? day.grid.filter(free) : pickDay(day.key, day.grid, free);
+    if (!day.all) {
+      const base = picks;
+      picks = [];
+      base.forEach((t, i) => picks.push(jitter(t, day, free, [...picks, ...base.slice(i + 1)])));
+    }
     out.push(...picks, ...day.extras.filter(free));
   }
   return out.sort((a, z) => a - z).map((t) => new Date(t).toISOString());

@@ -14,8 +14,8 @@ module.exports = {
   bufferMinutes: 10, // 20-min call + 10-min gap = times on the hour and half-hour
   daysAhead: 3,
   spotsPerDay: { min: 2, max: 4 },
-  // Each offered time is nudged by one of these many minutes (a different one each day), so it isn't always :00 / :30.
-  jitterMinutes: [-10, -5, 5, 10, 15],
+  // Each offered time is nudged by one of these many minutes (a different one each day), so it isn't always :00 / :30. The start must stay inside a window; the call can run past its end.
+  jitterMinutes: [-20, -15, -10, -5, 5, 10, 15, 20],
   extraTimes: [], // optional one-off start times outside the windows, e.g. ["19:30"]
   minNoticeHours: 2,
   // One-off days where every free slot in the window is offered (no 2-4 daily pick, no extra times).
